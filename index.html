@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Padel leaderboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6f8;--card:#fff;--ink:#10222f;--mute:#5a6b77;--line:#dce4ea;--field:#81919c;--court:#1257a6;--ball:#d8ee3a;--bad:#a3201b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d161d;--card:#15222c;--ink:#eaf1f5;--mute:#98a9b5;--line:#263844;--field:#6b7f8c;--court:#2a7bd0;--bad:#ff9c94;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow",system-ui,sans-serif}
+header{background:var(--court);color:#fff;padding:28px 16px}
+.wrap{max-width:920px;margin:0 auto}
+h1{font:700 40px/1.1 "Barlow Condensed",system-ui,sans-serif;margin:0}
+header p{margin:6px 0 0}
+main{padding:20px 16px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+.grid,section{margin-bottom:16px}.grid section{margin:0}
+h2{font:600 24px "Barlow Condensed",system-ui,sans-serif;margin:0 0 2px}
+h3{font-size:17px;margin:18px 0 0}
+small{color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mute);font-weight:500}
+th:nth-child(2),td:nth-child(2){text-align:left}
+td.key{font-weight:700}
+tr.lead td:first-child{background:var(--ball);color:#10222f;font-weight:700}
+.match{padding:10px 0;border-bottom:1px solid var(--line)}
+#form td:nth-child(1),#form th:nth-child(1),#form td:nth-child(2),#form th:nth-child(2){text-align:left}
+.chips{display:flex;gap:4px}
+.chip{width:26px;height:26px;border-radius:5px;display:grid;place-items:center;font-size:13px;font-weight:700;border:1px solid var(--line);color:var(--mute)}
+.chip.W{background:var(--court);border-color:var(--court);color:#fff}
+.chip.latest{outline:3px solid var(--ball);outline-offset:1px}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px}
+.award{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.award b{display:block;font-size:18px}
+/* forms */
+label{display:block;font-weight:500;margin-top:14px}
+input,select,textarea{display:block;width:100%;min-height:46px;margin-top:4px;padding:8px 12px;border:1px solid var(--field);border-radius:8px;background:var(--card);color:inherit;font:inherit}
+textarea{min-height:120px}
+.tick{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400}
+.tick input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--court)}
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;margin-top:12px;padding:0 18px;border:1px solid var(--field);border-radius:8px;background:transparent;color:inherit;font:500 16px "Barlow",system-ui,sans-serif;text-decoration:none;cursor:pointer}
+button.main,.button.main{border-color:var(--ball);background:var(--ball);color:#10222f;font-weight:700}
+header button{border-color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+.row{display:flex;flex-wrap:wrap;gap:0 10px}
+:focus-visible{outline:3px solid var(--court);outline-offset:2px}
+header :focus-visible{outline-color:var(--ball)}
+.gate{max-width:440px;margin:0 auto}
+.msg{min-height:24px;margin:10px 0 0;font-weight:500}
+.msg.bad{color:var(--bad)}
+.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.set{display:grid;grid-template-columns:52px repeat(2,minmax(0,1fr));gap:10px;align-items:center;margin-top:8px}
+.set input{margin:0;text-align:center}
+#publish{border:3px solid var(--ball)}
+#publish ol{margin:10px 0 0;padding-left:22px}
+#publish li{margin-top:12px}
+#publish li>button,#publish li>.button{display:flex;width:fit-content;margin-top:6px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:500;min-height:32px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Padel leaderboard</h1><p id="status">Loading…</p>
+<div class="row" id="tools" hidden><button type="button" id="edit" aria-expanded="false">Add results</button><button type="button" id="logout">Log out</button></div></div></header>
+<main class="wrap">
+<noscript>This page needs JavaScript to open the leaderboard.</noscript>
+<p class="msg" id="note" role="status" hidden></p>
+<button type="button" id="retry" hidden>Try again</button>
+
+<section class="gate" id="loginbox" hidden><h2>Log in</h2><small>Use the group's details.</small>
+<form id="login">
+<label for="user">Username</label><input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" required>
+<label class="tick"><input id="keep" type="checkbox" checked> Stay logged in on this device</label>
+<button class="main">Log in</button><p class="msg bad" id="loginmsg" role="alert"></p>
+</form></section>
+
+<section class="gate" id="setupbox" hidden><h2>Set up the leaderboard</h2><small>For the organiser, once. Nothing is public until you save it on GitHub.</small>
+<form id="setup">
+<label for="names">Players, one per line</label><textarea id="names" rows="9" required></textarea>
+<label for="newuser">Group username</label><input id="newuser" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+<label for="new1">Group password (at least 16 characters)</label><input id="new1" type="password" autocomplete="new-password" minlength="16" required>
+<label for="new2">Same password again</label><input id="new2" type="password" autocomplete="new-password" required>
+<p><small>Use four or five random words. Write it down: it cannot be recovered.</small></p>
+<button class="main">Create leaderboard</button><p class="msg bad" id="setupmsg" role="alert"></p>
+</form></section>
+
+<div id="board" hidden>
+<section id="publish" hidden><h2>Not published yet</h2><small>Only this device shows these changes. To publish them for everyone:</small>
+<ol>
+<li>Copy the update. It is encrypted.<button type="button" class="main" id="copy">Copy update</button><textarea id="copybox" readonly aria-label="Encrypted update" hidden></textarea></li>
+<li><span id="how"></span><a class="button" id="github" target="_blank" rel="noopener">Open GitHub</a></li>
+<li>Click <b>Commit changes</b>, then <b>Commit changes</b> again in the box that opens.</li>
+<li>Wait a few minutes, then check.<button type="button" id="check">Check if it is live</button></li>
+</ol>
+<p class="msg" id="pubmsg" role="status"></p>
+<button type="button" id="discard">Discard changes</button></section>
+
+<section id="editor" hidden><h2>Add a match</h2><small>Add every match first, then publish them together.</small>
+<form id="add">
+<label for="date">Date played</label><input id="date" type="date" min="2027-01-04" required>
+<div class="pairs">
+<div><h3>Pair A</h3><label for="p0">Player 1</label><select id="p0" required></select><label for="p1">Player 2</label><select id="p1" required></select></div>
+<div><h3>Pair B</h3><label for="p2">Player 1</label><select id="p2" required></select><label for="p3">Player 2</label><select id="p3" required></select></div>
+</div>
+<h3>Games in each set</h3>
+<div class="set"><span></span><small>Pair A</small><small>Pair B</small></div>
+<div id="sets"></div>
+<button class="main">Add match</button><p class="msg" id="addmsg" role="status"></p>
+</form>
+<details><summary>Fix a mistake</summary><p>Under Matches below, click <b>Remove</b> on the wrong match, then add it again.</p></details>
+<details><summary>Add a player</summary><form id="addplayer"><label for="player">Name</label><input id="player" maxlength="30" autocomplete="off" required><button>Add player</button><p class="msg" id="playermsg" role="status"></p></form></details>
+<details><summary>Change the group login</summary><form id="relogin">
+<label for="re0">New username</label><input id="re0" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+<label for="re1">New password (at least 16 characters)</label><input id="re1" type="password" autocomplete="new-password" minlength="16" required>
+<label for="re2">Same password again</label><input id="re2" type="password" autocomplete="new-password" required>
+<p><small>Everyone must log in again. Old versions in GitHub's history still open with the old password.</small></p>
+<button>Change login</button><p class="msg" id="remsg" role="status"></p></form></details>
+</section>
+
+<div class="grid">
+<section><h2>Total points</h2><small>Win 1, loss 0</small>
+<table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Points</th></tr></thead><tbody id="pts"></tbody></table></section>
+<section><h2>Elo rating</h2><small>Starts at 1000. Beating a stronger pair earns more.</small>
+<table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Last</th><th>Rating</th></tr></thead><tbody id="elo"></tbody></table></section>
+</div>
+<button type="button" id="share" style="margin:0 0 16px" hidden>Copy top three for the group chat</button>
+<section id="form"><h2>Form and streaks</h2><small>Last five matches, read left to right: oldest first, latest on the right (outlined). W win, L loss, D draw.</small>
+<table><thead><tr><th>Player</th><th>Oldest → latest</th><th>Current streak</th></tr></thead><tbody id="formrows"></tbody></table></section>
+<section id="log"><h2>Matches</h2><div id="matches"></div></section>
+<section id="awards"><h2>Awards</h2><small>For bragging rights. They do not change the rankings.</small><div class="awards" id="awardlist"></div></section>
+</div>
+</main>
+<script>
+(()=>{
+const REPO="https://github.com/winnerspadel/winnerspadel.github.io";
+const FILE="results.txt",GUEST="Others",SEASON="2027-01-04",ROUNDS=600000;
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function say(id,text,bad){$(id).textContent=text;$(id).classList.toggle("bad",!!bad);if(id==="note")$(id).hidden=!text}
+
+/* ---------- encryption ----------
+   results.txt holds one block: PADEL1.<version>.<salt>.<rounds>.<data>.END
+   The data is AES-256-GCM; the key comes from the group login (PBKDF2). */
+const utf8=new TextEncoder();
+const to64=b=>{let s="";for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const from64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+async function derive(user,pass,salt,rounds){
+  const secret=utf8.encode(user.trim().toLowerCase().normalize()+"\n"+pass.normalize());
+  const base=await crypto.subtle.importKey("raw",secret,"PBKDF2",false,["deriveBits"]);
+  return to64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:from64(salt),iterations:rounds},base,256));
+}
+const aes=(key,use)=>crypto.subtle.importKey("raw",from64(key),"AES-GCM",false,[use]);
+const head=b=>`PADEL1.${b.rev}.${b.salt}.${b.rounds}`;
+async function seal(data,key,b){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const out=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:utf8.encode(head(b))},await aes(key,"encrypt"),utf8.encode(JSON.stringify(data))));
+  const all=new Uint8Array(12+out.length);all.set(iv);all.set(out,12);
+  return parse(head(b)+"."+to64(all)+".END");
+}
+async function unseal(b,key){
+  try{
+    const all=from64(b.data);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:all.slice(0,12),additionalData:utf8.encode(head(b))},await aes(key,"decrypt"),all.slice(12))));
+  }catch{return null}
+}
+// Finds the newest block, so it still works if the old text was not deleted before pasting.
+function parse(text){
+  let best=null;
+  for(const m of (text||"").matchAll(/PADEL1\.(\d+)\.([\w-]+)\.(\d+)\.([\w-]+)\.END/g))
+    if(!best||+m[1]>best.rev)best={text:m[0],rev:+m[1],salt:m[2],rounds:+m[3],data:m[4]};
+  return best;
+}
+
+/* ---------- saved on this device ---------- */
+const read=(s,k)=>{try{return s().getItem(k)}catch{return null}};
+const write=(s,k,v)=>{try{v===null?s().removeItem(k):s().setItem(k,v)}catch{}};
+const local=()=>localStorage,session=()=>sessionStorage;
+const keysIn=s=>{try{return JSON.parse(read(s,"padel-keys"))||{}}catch{return {}}};
+const savedKey=salt=>keysIn(local)[salt]||keysIn(session)[salt];
+function saveKey(salt,key,stay){const s=stay?local:session;write(s,"padel-keys",JSON.stringify({...keysIn(s),[salt]:key}))}
+
+/* ---------- state ---------- */
+let live=null,draft=null,data=null,key=null,editing=false;
+const current=()=>draft||live;
+function setDraft(b){draft=b;write(local,"padel-draft",b?b.text:null)}
+async function fetchLive(){
+  const r=await fetch(FILE+"?t="+Date.now(),{cache:"no-store"});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return parse(await r.text());
+}
+// Drops the draft once the public file has caught up. Returns a message, or "".
+function settle(){
+  if(!draft||!live||live.rev<draft.rev)return "";
+  const same=live.text===draft.text;setDraft(null);
+  return same?"Your update is live for everyone.":"A different update was published, so your unpublished changes were dropped. Check the matches below.";
+}
+function screen(name){
+  for(const id of ["loginbox","setupbox","board"])$(id).hidden=id!==name;
+  $("tools").hidden=name!=="board";$("retry").hidden=true;
+}
+async function open(message=""){
+  const b=current();
+  if(!b){screen("setupbox");$("status").textContent="Not set up yet.";say("note",message);return}
+  key=savedKey(b.salt);data=key?await unseal(b,key):null;
+  if(data){screen("board");say("note",message);render();return}
+  const known=Object.keys({...keysIn(local),...keysIn(session)}).length;
+  screen("loginbox");$("status").textContent="Log in to see the rankings.";
+  say("note",known?"The group login has changed. Please log in again.":message);
+}
+async function boot(){
+  $("retry").hidden=true;
+  if(!window.crypto||!crypto.subtle){$("status").textContent="Open this page with https:// in an up-to-date browser.";return}
+  draft=parse(read(local,"padel-draft"));
+  try{live=await fetchLive()}catch{$("status").textContent="The results could not be loaded. Check your connection.";$("retry").hidden=false;return}
+  await open(settle());
+}
+async function change(next,newKey,salt){
+  const b=current();
+  data=next;if(newKey)key=newKey;
+  setDraft(await seal(data,key,{rev:(live?live.rev:0)+1,salt:salt||b.salt,rounds:salt?ROUNDS:b.rounds}));
+  say("pubmsg","");say("note","");$("copybox").hidden=true;render();
+}
+
+/* ---------- rankings ---------- */
+function compute(players,matches){
+  const s=Object.create(null);players.forEach(n=>s[n]={name:n,played:0,won:0,elo:1000,last:0,form:[],sixes:0,long:0,best:0,run:0});
+  const pairs=Object.create(null);let upset=null;
+  for(const m of matches){
+    let sa=0,sb=0,ga=0,gb=0;
+    for(const [x,y] of m.sets){ga+=x;gb+=y;if(x>y)sa++;else if(y>x)sb++}
+    const diff=(sa-sb)||(ga-gb),res=diff>0?1:diff<0?0:0.5;
+    const rating=t=>t.reduce((v,n)=>v+(s[n]?s[n].elo:1000),0)/t.length;
+    const ra=rating(m.a),rb=rating(m.b),exp=1/(1+10**((rb-ra)/400)),d=32*(res-exp);
+    if(res!==0.5){
+      const win=res===1?m.a:m.b;
+      if((res===1?ra<rb:rb<ra)&&(!upset||Math.abs(d)>upset.gain))upset={gain:Math.abs(d),team:win.join(" & ")};
+      if(win.every(n=>s[n])){const k=[...win].sort().join(" & ");pairs[k]=(pairs[k]||0)+1}
+    }
+    for(const [team,r,delta] of [[m.a,res,d],[m.b,1-res,-d]])for(const n of team){
+      const p=s[n];if(!p)continue;p.played++;if(r===1)p.won++;p.elo+=delta;p.last=delta;
+      const i=team===m.a?0:1;
+      p.form.push(r===1?"W":r===0?"L":"D");
+      p.sixes+=m.sets.filter(x=>x[i]===6&&x[1-i]===0).length;
+      if(m.sets.length===3)p.long++;
+      p.run=r===1?p.run+1:0;p.best=Math.max(p.best,p.run);
+    }
+  }
+  return {list:Object.values(s),pairs,upset};
+}
+const byPoints=(a,b)=>!a.played-!b.played||b.won-a.won||a.played-b.played||a.name.localeCompare(b.name);
+const byElo=(a,b)=>!a.played-!b.played||b.elo-a.elo||a.name.localeCompare(b.name);
+const day=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+function table(id,sorted,rankKey,cols){
+  let rank=0,prev=null;$(id).replaceChildren();
+  sorted.forEach((p,i)=>{
+    if(rankKey(p)!==prev){rank=i+1;prev=rankKey(p)}
+    const tr=document.createElement("tr");if(rank===1&&data.matches.length)tr.className="lead";
+    const c=cols(p);
+    [p.played?rank:"–",p.name,p.played,c[0]].forEach(v=>tr.append(el("td",v)));
+    tr.append(el("td",c[1],"key"));$(id).append(tr);
+  });
+}
+function award(title,entries,unit){
+  const top=Math.max(0,...entries.map(e=>e[1])),div=el("div","","award");
+  div.append(el("small",title),el("b",top?entries.filter(e=>e[1]===top).map(e=>e[0]).join(", "):"Up for grabs"));
+  if(top)div.append(el("small",top+" "+unit[top===1?0:1]));
+  $("awardlist").append(div);
+}
+function render(){
+  const {players,matches}=data,stats=compute(players,matches),points=[...stats.list].sort(byPoints);
+  $("status").textContent=matches.length?matches.length+(matches.length===1?" match":" matches")+" played. Last on "+day(matches[matches.length-1].date)+".":"Season starts January 2027. No matches yet.";
+  table("pts",points,p=>p.won+"/"+p.played,p=>[p.won,p.won]);
+  table("elo",[...stats.list].sort(byElo),p=>Math.round(p.elo),p=>{const l=Math.round(p.last);return[p.played?(l>0?"+":"")+l:"–",Math.round(p.elo)]});
+  $("share").hidden=!matches.length;
+  $("formrows").replaceChildren();
+  points.forEach(p=>{
+    const tr=document.createElement("tr"),td=document.createElement("td"),chips=el("div","","chips"),last=p.form.slice(-5),end=p.form[p.form.length-1];
+    last.forEach((r,i)=>chips.append(el("span",r,"chip "+r+(i===last.length-1?" latest":""))));
+    if(!last.length)chips.append(el("small","No matches yet"));
+    td.append(chips);
+    let n=0;while(n<p.form.length&&p.form[p.form.length-1-n]===end)n++;
+    const word={W:["win","wins"],L:["loss","losses"],D:["draw","draws"]}[end];
+    tr.append(el("td",p.name),td,el("td",n?n+" "+word[n===1?0:1]:"–"));$("formrows").append(tr);
+  });
+  $("awardlist").replaceChildren();
+  const by=k=>stats.list.map(p=>[p.name,p[k]]);
+  award("Most matches played",by("played"),["match","matches"]);
+  award("Most 6-0 sets won",by("sixes"),["set","sets"]);
+  award("Longest winning streak",by("best"),["win in a row","wins in a row"]);
+  award("Marathon player",by("long"),["three-set match","three-set matches"]);
+  award("Best pair",Object.entries(stats.pairs),["win together","wins together"]);
+  const up=el("div","","award");
+  up.append(el("small","Biggest upset"),el("b",stats.upset?stats.upset.team:"Up for grabs"));
+  if(stats.upset)up.append(el("small","Beat a higher-rated pair, +"+Math.round(stats.upset.gain)+" rating each"));
+  $("awardlist").append(up);
+  $("matches").replaceChildren();
+  if(!matches.length)$("matches").append(el("small","Results appear here once matches are added."));
+  matches.map((m,i)=>[m,i]).reverse().forEach(([m,i])=>{
+    const div=el("div","","match");
+    div.append(el("small",day(m.date)),el("div",m.a.join(" & ")+" vs "+m.b.join(" & ")),el("b",m.sets.map(x=>x[0]+"-"+x[1]).join(", ")));
+    if(editing){
+      const b=el("button","Remove");b.type="button";b.style.cssText="display:flex;margin-top:6px";
+      b.setAttribute("aria-label","Remove "+m.a.join(" and ")+" against "+m.b.join(" and "));
+      twice(b,"Click again to remove",()=>change({...data,matches:data.matches.filter((_,j)=>j!==i)}));
+      div.append(b);
+    }
+    $("matches").append(div);
+  });
+  $("editor").hidden=!editing;$("edit").setAttribute("aria-expanded",editing);
+  $("edit").textContent=editing?"Close editing":"Add results";
+  $("publish").hidden=!draft;
+  $("github").href=REPO+(live?"/edit/main/"+FILE:"/new/main?filename="+FILE);
+  $("how").textContent=live?"Open GitHub. Delete all the old text in the big box, then paste.":"Open GitHub and paste into the big box. The file name must be "+FILE+".";
+  fillPlayers();
+}
+// A destructive button needs two taps.
+function twice(b,ask,act){
+  const label=b.textContent;let armed=0;
+  b.addEventListener("click",()=>{if(armed){clearTimeout(armed);armed=0;b.textContent=label;act()}else{b.textContent=ask;armed=setTimeout(()=>{armed=0;b.textContent=label},4000)}});
+}
+
+/* ---------- results form ---------- */
+const spots=["p0","p1","p2","p3"].map($);
+function fillPlayers(){
+  for(const s of spots){
+    const was=s.value;s.replaceChildren(new Option("Choose…",""));
+    [...data.players,GUEST].forEach(n=>s.append(new Option(n===GUEST?"Others (guest)":n,n)));
+    s.value=was;if(s.selectedIndex<0)s.value="";
+  }
+  blockPicked();
+}
+function blockPicked(){
+  for(const s of spots)for(const o of s.options)
+    o.disabled=o.value!==""&&o.value!==GUEST&&spots.some(t=>t!==s&&t.value===o.value);
+}
+spots.forEach(s=>s.addEventListener("change",blockPicked));
+for(let i=1;i<=3;i++){
+  const row=el("div","","set");row.append(el("span","Set "+i));
+  for(const side of ["a","b"]){
+    const n=document.createElement("input");n.type="number";n.id="s"+i+side;n.min=0;n.max=99;n.step=1;n.inputMode="numeric";n.required=i===1;
+    n.setAttribute("aria-label",`Set ${i}, games won by pair ${side.toUpperCase()}`);row.append(n);
+  }
+  $("sets").append(row);
+}
+let repeat="";
+$("add").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const names=spots.map(s=>s.value),named=names.filter(n=>n!==GUEST),sets=[];
+  if(new Set(named).size!==named.length)return say("addmsg","A player is picked twice.",true);
+  for(let i=1;i<=3;i++){
+    const a=$("s"+i+"a").value,b=$("s"+i+"b").value;
+    if(a===""&&b==="")continue;
+    if(a===""||b==="")return say("addmsg",`Set ${i} needs both scores.`,true);
+    if(sets.length!==i-1)return say("addmsg","Fill in the sets in order.",true);
+    sets.push([+a,+b]);
+  }
+  const m={date:$("date").value,a:names.slice(0,2),b:names.slice(2),sets},id=JSON.stringify(m);
+  if(data.matches.some(x=>JSON.stringify(x)===id)&&repeat!==id){repeat=id;return say("addmsg","This exact match is already in the list. Click Add match again to add it anyway.",true)}
+  repeat="";
+  // Oldest first; same-day matches stay in the order they were added.
+  let at=data.matches.length;while(at&&data.matches[at-1].date>m.date)at--;
+  await change({...data,matches:[...data.matches.slice(0,at),m,...data.matches.slice(at)]});
+  const date=$("date").value;$("add").reset();$("date").value=date;blockPicked();
+  say("addmsg",`Added: ${m.a.join(" & ")} vs ${m.b.join(" & ")}, ${sets.map(x=>x.join("-")).join(", ")}. Add another, or publish at the top.`);
+});
+$("addplayer").addEventListener("submit",async e=>{
+  e.preventDefault();const n=$("player").value.trim();
+  if(!n)return;
+  if([...data.players,GUEST].some(x=>x.toLowerCase()===n.toLowerCase()))return say("playermsg","That name is already used.",true);
+  await change({...data,players:[...data.players,n]});$("addplayer").reset();say("playermsg",n+" added.");
+});
+
+/* ---------- login ---------- */
+async function busy(form,act){const b=form.querySelector("button"),t=b.textContent;b.disabled=true;b.textContent="Please wait…";try{await act()}finally{b.disabled=false;b.textContent=t}}
+function badLogin(user,a,b){
+  if(!user.trim())return "Enter a username.";
+  if(a.length<16)return "The password needs at least 16 characters.";
+  return a!==b?"The two passwords are different.":"";
+}
+$("login").addEventListener("submit",e=>{e.preventDefault();busy(e.target,async()=>{
+  say("loginmsg","");const b=current(),k=await derive($("user").value,$("pass").value,b.salt,b.rounds);
+  if(!await unseal(b,k)){$("pass").select();return say("loginmsg","That username or password is not right.",true)}
+  saveKey(b.salt,k,$("keep").checked);$("login").reset();await open();
+})});
+$("setup").addEventListener("submit",e=>{e.preventDefault();busy(e.target,async()=>{
+  const players=$("names").value.split(/[\n,]/).map(s=>s.trim()).filter(Boolean),low=players.map(s=>s.toLowerCase());
+  if(players.length<4)return say("setupmsg","Enter at least four players.",true);
+  if(new Set(low).size!==low.length)return say("setupmsg","A player is listed twice.",true);
+  if(low.includes(GUEST.toLowerCase()))return say("setupmsg","Leave out Others: it is always available as a guest.",true);
+  const bad=badLogin($("newuser").value,$("new1").value,$("new2").value);if(bad)return say("setupmsg",bad,true);
+  const salt=to64(crypto.getRandomValues(new Uint8Array(16))),k=await derive($("newuser").value,$("new1").value,salt,ROUNDS);
+  saveKey(salt,k,true);say("setupmsg","");$("setup").reset();screen("board");await change({players,matches:[]},k,salt);scrollTo(0,0);
+})});
+$("relogin").addEventListener("submit",e=>{e.preventDefault();busy(e.target,async()=>{
+  const bad=badLogin($("re0").value,$("re1").value,$("re2").value);if(bad)return say("remsg",bad,true);
+  const salt=to64(crypto.getRandomValues(new Uint8Array(16))),k=await derive($("re0").value,$("re1").value,salt,ROUNDS);
+  saveKey(salt,k,!!Object.keys(keysIn(local)).length);await change(data,k,salt);$("relogin").reset();say("remsg","Login changed. Publish it at the top of the page.");
+})});
+$("logout").addEventListener("click",()=>{write(local,"padel-keys",null);write(session,"padel-keys",null);location.reload()});
+
+/* ---------- publishing ---------- */
+async function copy(text){try{await navigator.clipboard.writeText(text);return true}catch{return false}}
+$("copy").addEventListener("click",async()=>{
+  const box=$("copybox");
+  if(await copy(draft.text)){box.hidden=true;return say("pubmsg","Copied. Now open GitHub.")}
+  box.value=draft.text;box.hidden=false;box.focus();box.select();say("pubmsg","Copy the selected text yourself, then open GitHub.",true);
+});
+async function check(quiet){
+  try{live=await fetchLive()}catch{return quiet||say("pubmsg","Could not check. Try again in a moment.",true)}
+  const m=settle();
+  if(m)return open(m);
+  if(!quiet)say("pubmsg","Not live yet. It usually takes a few minutes after you commit.");
+}
+$("check").addEventListener("click",()=>check(false));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&draft&&data)check(true)});
+twice($("discard"),"Click again to discard",()=>{setDraft(null);open("Unpublished changes discarded.")});
+$("share").addEventListener("click",async()=>{
+  const list=compute(data.players,data.matches).list.filter(p=>p.played),line=(p,i,v)=>`${i+1}. ${p.name} (${v})`;
+  const text="Padel leaderboard\n\nPoints\n"+[...list].sort(byPoints).slice(0,3).map((p,i)=>line(p,i,p.won)).join("\n")+"\n\nElo\n"+[...list].sort(byElo).slice(0,3).map((p,i)=>line(p,i,Math.round(p.elo))).join("\n")+"\n\n"+location.origin;
+  $("share").textContent=await copy(text)?"Copied":"Could not copy";setTimeout(()=>$("share").textContent="Copy top three for the group chat",2500);
+});
+$("edit").addEventListener("click",()=>{
+  editing=!editing;
+  const d=new Date(),today=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,"0")).join("-");
+  if(editing&&!$("date").value)$("date").value=today<SEASON?SEASON:today;
+  render();
+});
+$("retry").addEventListener("click",boot);
+boot();
+})();
+</script>
+</body>
+</html>
